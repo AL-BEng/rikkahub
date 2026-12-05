@@ -89,6 +89,8 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.asr.ASRStatus
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
+import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.ComputerTerminal01
@@ -147,6 +149,7 @@ fun ChatInput(
     onStartVoiceMode: (() -> Unit)? = null,
     voiceState: VoiceSessionState = VoiceSessionState(),
     onStopVoiceMode: () -> Unit = {},
+    onPageFlip: ((Boolean) -> Unit)? = null,
 ) {
     val toaster = LocalToaster.current
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -320,6 +323,22 @@ fun ChatInput(
                                 BackgroundTasksButton(
                                     running = runningBackgroundTasks,
                                     onClick = onShowBackgroundTasks,
+                                )
+                            }
+                        }
+
+                        // 墨水屏整屏翻页：放在输入栏内，不遮挡正文
+                        if (onPageFlip != null) {
+                            ActionIconButton(onClick = { onPageFlip(true) }) {
+                                Icon(
+                                    imageVector = HugeIcons.ArrowUp01,
+                                    contentDescription = "上一页",
+                                )
+                            }
+                            ActionIconButton(onClick = { onPageFlip(false) }) {
+                                Icon(
+                                    imageVector = HugeIcons.ArrowDown01,
+                                    contentDescription = "下一页",
                                 )
                             }
                         }

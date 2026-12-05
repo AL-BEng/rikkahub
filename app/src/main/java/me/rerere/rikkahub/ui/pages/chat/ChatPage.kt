@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -384,6 +385,11 @@ private fun ChatPageContent(
                     runningBackgroundTasks = backgroundTasks.count { it.status == BackgroundShellStatus.RUNNING },
                     onShowBackgroundTasks = { showBackgroundTasks = true },
                     loading = loadingJob != null,
+                    onPageFlip = { up ->
+                        val info = chatListState.layoutInfo
+                        val visible = (info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding).toFloat()
+                        scope.launch { chatListState.scrollBy(if (up) -visible * 0.9f else visible * 0.9f) }
+                    },
                     settings = setting,
                     assistant = assistant,
                     chatModel = currentChatModel,

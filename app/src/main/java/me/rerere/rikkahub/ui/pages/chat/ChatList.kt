@@ -246,17 +246,21 @@ private fun ChatListNormal(
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
     val activity = LocalContext.current as? me.rerere.rikkahub.RouteActivity
+    val currentSettings by rememberUpdatedState(settings)
+    // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
+    val scrollPage: (Boolean) -> Unit = { isVolumeUp ->
+        val coveredPx = with(density) {
+            (innerPadding.calculateTopPadding() + 32.dp + innerPadding.calculateBottomPadding()).toPx()
+        }
+        val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
+            currentSettings.displaySetting.volumeKeyScrollRatio.coerceAtMost(0.9f)
+        scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
+    }
 
     DisposableEffect(Unit) {
         val listener: (Boolean) -> Boolean = { isVolumeUp ->
-            if (settings.displaySetting.enableVolumeKeyScroll) {
-                // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
-                val coveredPx = with(density) {
-                    (innerPadding.calculateTopPadding() + 32.dp + innerPadding.calculateBottomPadding()).toPx()
-                }
-                val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
-                    settings.displaySetting.volumeKeyScrollRatio
-                scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
+            if (currentSettings.displaySetting.enableVolumeKeyScroll) {
+                scrollPage(isVolumeUp)
                 true
             } else false
         }
