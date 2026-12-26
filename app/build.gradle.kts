@@ -23,11 +23,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "me.rerere.rikkahub"
+        applicationId = "me.rerere.rikkahub.eink2"
         minSdk = 26
         targetSdk = 37
-        versionCode = 201
-        versionName = "3.3.4"
+        versionCode = 202
+        versionName = "3.3.4-memory.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -7,7 +7,11 @@ import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.MemoryExportData
+import me.rerere.rikkahub.data.model.MemoryExportEntry
 import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.data.model.MemoryImportResult
+import me.rerere.rikkahub.data.model.validateMemoryExport
 
 sealed interface MemoryWriteResult {
     /** [file] 为 null 表示文件已被删除 */
@@ -107,6 +111,70 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         val files = memoryDAO.getFilesOfAssistant(fromAssistantId)
         if (files.isEmpty()) return
         memoryDAO.upsertFiles(files.map { it.copy(assistantId = toAssistantId) })
+    }
+
+    suspend fun exportMemories(assistantId: String): MemoryExportData = MemoryExportData(
+        exportedAt = System.currentTimeMillis(),
+        files = getFiles(assistantId).map { MemoryExportEntry(it.path, it.content, it.updatedAt) },
+    )
+
+    /** 只计算合并导入会新增、更新、保持不变和跳过的条目，不写入数据库。 */
+    suspend fun previewImport(assistantId: String, data: MemoryExportData): MemoryImportResult =
+        writeLock.withLock {
+            val existing = memoryDAO.getFilesOfAssistant(assistantId).associateBy { it.path }
+            planImport(assistantId, existing, data, System.currentTimeMillis()).result
+        }
+
+    /** 合并导入：同路径覆盖，其余现有文件保留；路径不合法、超限或重复的条目跳过 */
+    suspend fun importMemories(assistantId: String, data: MemoryExportData): MemoryImportResult =
+        writeLock.withLock {
+            val existing = memoryDAO.getFilesOfAssistant(assistantId).associateBy { it.path }
+            val plan = planImport(assistantId, existing, data, System.currentTimeMillis())
+            if (plan.writes.isNotEmpty()) memoryDAO.upsertFiles(plan.writes)
+            plan.result
+        }
+
+    private data class MemoryImportPlan(
+        val writes: List<MemoryFileEntity>,
+        val result: MemoryImportResult,
+    )
+
+    private fun planImport(
+        assistantId: String,
+        existingByPath: Map<String, MemoryFileEntity>,
+        data: MemoryExportData,
+        now: Long,
+    ): MemoryImportPlan {
+        validateMemoryExport(data)
+        val seen = mutableSetOf<String>()
+        val toWrite = mutableListOf<MemoryFileEntity>()
+        var added = 0
+        var updated = 0
+        var unchanged = 0
+        var skipped = 0
+        for (entry in data.files) {
+            val path = MemoryFile.normalizePath(entry.path)
+            if (path == null || !seen.add(path) || entry.content.toByteArray().size > MemoryFile.MAX_BYTES) {
+                skipped++
+                continue
+            }
+            val current = existingByPath[path]
+            if (current?.content == entry.content) {
+                unchanged++
+                continue
+            }
+            if (current == null) added++ else updated++
+            toWrite += MemoryFileEntity(
+                assistantId = assistantId,
+                path = path,
+                content = entry.content,
+                updatedAt = entry.updatedAt.takeIf { it > 0 } ?: now,
+            )
+        }
+        return MemoryImportPlan(
+            writes = toWrite,
+            result = MemoryImportResult(added = added, updated = updated, unchanged = unchanged, skipped = skipped),
+        )
     }
 
     private sealed interface Edit {

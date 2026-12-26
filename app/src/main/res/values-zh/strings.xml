@@ -7,7 +7,7 @@
   <string name="about_page_version">版本</string>
   <string name="about_page_website">官网</string>
   <string name="add">添加</string>
-  <string name="app_name">RikkaHub</string>
+  <string name="app_name">RikkaHub eink 记忆版</string>
   <string name="asr_button_content_description">语音识别</string>
   <string name="asr_button_stop">停止</string>
   <string name="assistant_detail_basic_desc">配置名称、头像、模型和参数</string>
@@ -1938,4 +1938,15 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_chat_scroll_mode_desc">将你的消息固定在顶部，或跟随回复一起滚动</string>
   <string name="setting_display_page_chat_scroll_mode_pin">置顶我的消息</string>
   <string name="setting_display_page_chat_scroll_mode_follow">跟随回复</string>
+  <string name="assistant_page_memory_export">导出记忆</string>
+  <string name="assistant_page_memory_import">导入记忆</string>
+  <string name="assistant_page_memory_export_empty">没有可导出的记忆</string>
+  <string name="assistant_page_memory_export_success">已导出 %1$d 条记忆</string>
+  <string name="assistant_page_memory_export_failed">导出失败：%1$s</string>
+  <string name="assistant_page_memory_import_success">导入完成：新增 %1$d 条，更新 %2$d 条，未变化 %3$d 条，跳过 %4$d 条</string>
+  <string name="assistant_page_memory_import_failed">导入失败：%1$s</string>
+  <string name="assistant_page_memory_import_target_global">导入到全局记忆（所有开启全局记忆的助手共享）</string>
+  <string name="assistant_page_memory_import_target_private">导入到 %1$s 的私有记忆</string>
+  <string name="assistant_page_memory_import_target_private_unnamed">导入到此助手的私有记忆</string>
+  <string name="assistant_page_memory_import_preview">导入预览\n新增 %1$d 条 · 更新 %2$d 条\n未变化 %3$d 条 · 跳过 %4$d 条</string>
 </resources>
