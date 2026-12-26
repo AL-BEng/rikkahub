@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "me.rerere.rikkahub.eink2"
+        applicationId = "me.rerere.rikkahub.debug"
         minSdk = 26
         targetSdk = 37
         versionCode = 202
