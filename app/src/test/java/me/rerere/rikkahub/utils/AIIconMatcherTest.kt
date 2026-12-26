@@ -7,6 +7,17 @@ import org.junit.Test
 class AIIconMatcherTest {
 
     @Test
+    fun `sean ai provider and rumeng models match sean ai icon`() {
+        listOf(
+            "Sean AI",
+            "SeanAI",
+            "入梦 Flash",
+        ).forEach { name ->
+            assertEquals(name, "seanai-color.svg", computeAIIconByName(name))
+        }
+    }
+
+    @Test
     fun `thinking machines models match thinking machines icon`() {
         listOf(
             "Inkling-2-Mini",
@@ -43,5 +54,10 @@ class AIIconMatcherTest {
         ).forEach { name ->
             assertNotEquals(name, "ling.png", computeAIIconByName(name))
         }
+    }
+
+    @Test
+    fun `anysearch service matches anysearch icon`() {
+        assertEquals("anysearch-color.svg", computeAIIconByName("AnySearch"))
     }
 }
