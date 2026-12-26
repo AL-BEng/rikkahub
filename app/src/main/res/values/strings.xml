@@ -1947,4 +1947,10 @@
   <string name="assistant_page_memory_import_target_private">Import into private memories of %1$s</string>
   <string name="assistant_page_memory_import_target_private_unnamed">Import into this assistant (private memories)</string>
   <string name="assistant_page_memory_import_preview">Review import\nAdded %1$d · Updated %2$d\nUnchanged %3$d · Skipped %4$d</string>
+  <string name="assistant_page_memory_transfer_desc">Back up the current memory store to JSON, or merge an exported file back into it.</string>
+  <string name="assistant_page_memory_import_preview_title">Confirm memory import</string>
+  <string name="assistant_page_memory_import_file">File: %1$s</string>
+  <string name="assistant_page_memory_import_too_large">The file exceeds %1$d MB. Choose a JSON file created by “Export memories”, not a full backup or installer.</string>
+  <string name="assistant_page_memory_import_invalid_file">Unsupported file format. Choose a JSON file created by “Export memories”.</string>
+  <string name="assistant_page_memory_export_too_large">Memory data exceeds %1$d MB and cannot be exported.</string>
 </resources>

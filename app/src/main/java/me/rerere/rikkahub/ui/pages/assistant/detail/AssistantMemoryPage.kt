@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
+import android.content.Context
+import android.provider.OpenableColumns
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,10 +17,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,10 +62,14 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.MAX_MEMORY_EXPORT_MB
 import me.rerere.rikkahub.data.model.MemoryExportData
+import me.rerere.rikkahub.data.model.MemoryExportFormatException
+import me.rerere.rikkahub.data.model.MemoryExportTooLargeException
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.MemoryImportResult
 import me.rerere.rikkahub.data.model.groupByDirectory
+import me.rerere.rikkahub.data.model.memoryExportFileName
 import me.rerere.rikkahub.data.model.memoryTitleOf
 import me.rerere.rikkahub.data.model.parseMemoryExport
 import kotlinx.coroutines.Dispatchers
@@ -81,8 +91,6 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -99,9 +107,26 @@ private enum class MemoryTab(
 }
 
 private data class PendingMemoryImport(
+    val fileName: String,
     val data: MemoryExportData,
     val preview: MemoryImportResult,
 )
+
+private fun Throwable.memoryExportErrorText(context: Context): String =
+    if (this is MemoryExportTooLargeException) {
+        context.getString(R.string.assistant_page_memory_export_too_large, MAX_MEMORY_EXPORT_MB)
+    } else {
+        message.orEmpty()
+    }
+
+private fun Throwable.memoryImportErrorText(context: Context): String = when (this) {
+    is MemoryExportTooLargeException -> {
+        context.getString(R.string.assistant_page_memory_import_too_large, MAX_MEMORY_EXPORT_MB)
+    }
+
+    is MemoryExportFormatException -> context.getString(R.string.assistant_page_memory_import_invalid_file)
+    else -> message.orEmpty()
+}
 
 @Composable
 fun AssistantMemoryPage(id: String) {
@@ -140,7 +165,7 @@ fun AssistantMemoryPage(id: String) {
                 )
             }.onFailure { e ->
                 toaster.show(
-                    context.getString(R.string.assistant_page_memory_export_failed, e.message.orEmpty()),
+                    context.getString(R.string.assistant_page_memory_export_failed, e.memoryExportErrorText(context)),
                     type = ToastType.Error,
                 )
             }
@@ -153,17 +178,27 @@ fun AssistantMemoryPage(id: String) {
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
             val prepared = runCatching {
-                val data = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use(::parseMemoryExport)
-                        ?: error("Cannot open file")
+                val (fileName, data) = withContext(Dispatchers.IO) {
+                    val displayName = context.contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }?.takeIf { it.isNotBlank() }
+                    val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open file")
+                    (displayName ?: uri.lastPathSegment?.substringAfterLast('/') ?: "memory.json") to
+                        input.use(::parseMemoryExport)
                 }
-                PendingMemoryImport(data = data, preview = vm.previewMemoryImport(data))
+                PendingMemoryImport(fileName = fileName, data = data, preview = vm.previewMemoryImport(data))
             }
             prepared
                 .onSuccess { pendingImport = it }
                 .onFailure { e ->
                     toaster.show(
-                        context.getString(R.string.assistant_page_memory_import_failed, e.message.orEmpty()),
+                        context.getString(R.string.assistant_page_memory_import_failed, e.memoryImportErrorText(context)),
                         type = ToastType.Error,
                     )
                 }
@@ -181,28 +216,6 @@ fun AssistantMemoryPage(id: String) {
                 },
                 actions = {
                     if (MemoryTab.entries[pagerState.currentPage] == MemoryTab.FILES) {
-                        IconButton(onClick = {
-                            if (memories.isEmpty()) {
-                                toaster.show(
-                                    context.getString(R.string.assistant_page_memory_export_empty),
-                                    type = ToastType.Warning,
-                                )
-                            } else {
-                                val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                                exportLauncher.launch("rikkahub_memories_$timestamp.json")
-                            }
-                        }) {
-                            Icon(
-                                imageVector = HugeIcons.FileExport,
-                                contentDescription = stringResource(R.string.assistant_page_memory_export),
-                            )
-                        }
-                        IconButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                            Icon(
-                                imageVector = HugeIcons.FileImport,
-                                contentDescription = stringResource(R.string.assistant_page_memory_import),
-                            )
-                        }
                         IconButton(onClick = { navController.navigate(Screen.MemoryFile(vm.memoryId, null)) }) {
                             Icon(HugeIcons.Add01, contentDescription = stringResource(R.string.add))
                         }
@@ -226,6 +239,63 @@ fun AssistantMemoryPage(id: String) {
                 modifier = Modifier.padding(bottom = 4.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             )
+
+            if (MemoryTab.entries[pagerState.currentPage] == MemoryTab.FILES) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.assistant_page_memory_transfer_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                if (memories.isEmpty()) {
+                                    toaster.show(
+                                        context.getString(R.string.assistant_page_memory_export_empty),
+                                        type = ToastType.Warning,
+                                    )
+                                } else {
+                                    exportLauncher.launch(memoryExportFileName(assistant.name, assistant.useGlobalMemory))
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.FileExport,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.assistant_page_memory_export))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                importLauncher.launch(
+                                    arrayOf("application/json", "text/plain", "application/octet-stream"),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.FileImport,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.assistant_page_memory_import))
+                        }
+                    }
+                }
+            }
 
             HorizontalPager(
                 state = pagerState,
@@ -257,9 +327,14 @@ fun AssistantMemoryPage(id: String) {
     pendingImport?.let { pending ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
-            title = { Text(stringResource(R.string.assistant_page_memory_import)) },
+            title = { Text(stringResource(R.string.assistant_page_memory_import_preview_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.assistant_page_memory_import_file, pending.fileName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
                         text = when {
                             assistant.useGlobalMemory -> {
@@ -311,7 +386,7 @@ fun AssistantMemoryPage(id: String) {
                                     toaster.show(
                                         context.getString(
                                             R.string.assistant_page_memory_import_failed,
-                                            e.message.orEmpty(),
+                                            e.memoryImportErrorText(context),
                                         ),
                                         type = ToastType.Error,
                                     )

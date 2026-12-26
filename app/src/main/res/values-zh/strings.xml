@@ -1949,4 +1949,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_memory_import_target_private">导入到 %1$s 的私有记忆</string>
   <string name="assistant_page_memory_import_target_private_unnamed">导入到此助手的私有记忆</string>
   <string name="assistant_page_memory_import_preview">导入预览\n新增 %1$d 条 · 更新 %2$d 条\n未变化 %3$d 条 · 跳过 %4$d 条</string>
+  <string name="assistant_page_memory_transfer_desc">把当前记忆库备份为 JSON，或从导出文件合并恢复。</string>
+  <string name="assistant_page_memory_import_preview_title">确认导入记忆</string>
+  <string name="assistant_page_memory_import_file">文件：%1$s</string>
+  <string name="assistant_page_memory_import_too_large">所选文件超过 %1$d MB。请确认选择的是「导出记忆」生成的 JSON，而不是整机备份或安装包。</string>
+  <string name="assistant_page_memory_import_invalid_file">文件格式不正确。请选择由「导出记忆」生成的 JSON 文件。</string>
+  <string name="assistant_page_memory_export_too_large">记忆数据超过 %1$d MB，无法导出。</string>
 </resources>

@@ -6,14 +6,19 @@ import me.rerere.rikkahub.data.model.MAX_MEMORY_EXPORT_BYTES
 import me.rerere.rikkahub.data.model.MAX_MEMORY_EXPORT_ENTRIES
 import me.rerere.rikkahub.data.model.MemoryExportData
 import me.rerere.rikkahub.data.model.MemoryExportEntry
+import me.rerere.rikkahub.data.model.MemoryExportFormatException
+import me.rerere.rikkahub.data.model.MemoryExportTooLargeException
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.MemoryImportResult
+import me.rerere.rikkahub.data.model.memoryExportFileName
 import me.rerere.rikkahub.data.model.parseMemoryExport
 import me.rerere.rikkahub.data.model.toJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.time.LocalDateTime
 
 class MemoryTransferTest {
     private val dao = FakeMemoryDAO()
@@ -140,6 +145,20 @@ class MemoryTransferTest {
         val restored = parseMemoryExport(original.toJson())
 
         assertEquals(original, restored)
+        assertEquals(original, parseMemoryExport(ByteArrayInputStream(original.toJson().toByteArray(Charsets.UTF_8))))
+    }
+
+    @Test
+    fun `export filename is short and identifies the memory scope`() {
+        val now = LocalDateTime.of(2026, 12, 26, 20, 54, 33)
+
+        assertEquals("记忆-全局-1226-2054.json", memoryExportFileName("任意助手", useGlobalMemory = true, now = now))
+        assertEquals(
+            "记忆-默认助手-1226-2054.json",
+            memoryExportFileName("默认 助手🌸", useGlobalMemory = false, now = now),
+        )
+        assertEquals("记忆-助手-1226-2054.json", memoryExportFileName("   ", useGlobalMemory = false, now = now))
+        assertEquals("记忆-ABCDEFGH-1226-2054.json", memoryExportFileName("ABCDEFGHIJK", false, now))
     }
 
     @Test
@@ -163,8 +182,16 @@ class MemoryTransferTest {
                 remaining--
                 return ' '.code
             }
+
+            override fun read(target: ByteArray, offset: Int, length: Int): Int {
+                if (remaining <= 0) return -1
+                val count = minOf(length, remaining)
+                target.fill(' '.code.toByte(), offset, offset + count)
+                remaining -= count
+                return count
+            }
         }
-        assertTrue(runCatching { parseMemoryExport(oversized) }.isFailure)
+        assertTrue(runCatching { parseMemoryExport(oversized) }.exceptionOrNull() is MemoryExportTooLargeException)
     }
 
     @Test
@@ -173,6 +200,6 @@ class MemoryTransferTest {
             repository.importMemories("a", MemoryExportData(version = 99))
         }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
-        assertTrue(runCatching { parseMemoryExport("not json") }.isFailure)
+        assertTrue(runCatching { parseMemoryExport("not json") }.exceptionOrNull() is MemoryExportFormatException)
     }
 }
